@@ -1,0 +1,141 @@
+import { StageDefinition, StageId, TeamDefinition } from './types';
+
+export const SELECT_BACKDROP_IMAGE = '/src/assets/images/select_backdrop_1797627427623.jpg';
+export const TITLE_KEY_ART_IMAGE = '/src/assets/images/title_key_art_1797627428018.jpg';
+
+export const STAGES: StageDefinition[] = [
+  {
+    id: 'osaka',
+    name: 'Beco de Neon',
+    location: 'Osaka, Japão',
+    image: '/src/assets/images/stage_neo_osaka_alley_1797627425463.jpg',
+    floorY: 625,
+    weather: 'rain',
+    ambientTint: 'rgba(18, 22, 38, 0.16)',
+    musicMood: 'urban',
+    fallbackGradient: 'linear-gradient(180deg, #1b1829 0%, #2b1d2e 65%, #16141a 100%)',
+  },
+  {
+    id: 'harbor',
+    name: 'Doca do Crepúsculo',
+    location: 'Baía Industrial',
+    image: '/src/assets/images/stage_harbor_sunset_1797627426694.jpg',
+    floorY: 625,
+    weather: 'sunset_dust',
+    ambientTint: 'rgba(60, 25, 10, 0.10)',
+    musicMood: 'sunset',
+    fallbackGradient: 'linear-gradient(180deg, #3a1d10 0%, #b45309 58%, #1c1917 100%)',
+  },
+  {
+    id: 'temple',
+    name: 'Santuário do Eclipse',
+    location: 'Monte Carmesim',
+    image: '/src/assets/images/stage_temple_eclipse_1797627427209.jpg',
+    floorY: 625,
+    weather: 'petals_embers',
+    ambientTint: 'rgba(30, 8, 12, 0.14)',
+    musicMood: 'mystic',
+    fallbackGradient: 'linear-gradient(180deg, #0d0a12 0%, #3b1019 60%, #141117 100%)',
+  },
+  {
+    id: 'colosseum',
+    name: 'Arena da Coroa',
+    location: 'Estádio Subterrâneo',
+    image: '/src/assets/images/stage_arena_colosseum_1797627428954.jpg',
+    floorY: 625,
+    weather: 'spotlights',
+    ambientTint: 'rgba(20, 16, 12, 0.10)',
+    musicMood: 'final',
+    fallbackGradient: 'linear-gradient(180deg, #11131a 0%, #2f2419 62%, #171513 100%)',
+  },
+];
+
+export const STAGE_MAP: Record<StageId, StageDefinition> = {
+  osaka: STAGES[0],
+  harbor: STAGES[1],
+  temple: STAGES[2],
+  colosseum: STAGES[3],
+};
+
+export const TEAMS: TeamDefinition[] = [
+  {
+    id: 'sol_nascente',
+    name: 'Time Sol Nascente',
+    subtitle: 'Heróis de Osaka',
+    accent: '#ef4444',
+    stageId: 'osaka',
+    members: ['ryuji', 'kaze', 'goro'],
+  },
+  {
+    id: 'sombra_carmesim',
+    name: 'Time Sombra Carmesim',
+    subtitle: 'Rivais da Noite',
+    accent: '#a855f7',
+    stageId: 'harbor',
+    members: ['kuro', 'viper', 'drak'],
+  },
+  {
+    id: 'flor_ferro',
+    name: 'Time Flor de Ferro',
+    subtitle: 'Lâmina e Tempestade',
+    accent: '#f59e0b',
+    stageId: 'temple',
+    members: ['sakura', 'yuki', 'helena'],
+  },
+  {
+    id: 'arcano',
+    name: 'Time Arcano',
+    subtitle: 'Mestres do Torneio',
+    accent: '#eab308',
+    stageId: 'colosseum',
+    members: ['shin', 'zara', 'omega'],
+  },
+  {
+    id: 'lobos_asfalto',
+    name: 'Time Lobos do Asfalto',
+    subtitle: 'Fúria das Ruas',
+    accent: '#f97316',
+    stageId: 'osaka',
+    members: ['ace', 'rex', 'maya'],
+  },
+  {
+    id: 'laminas_norte',
+    name: 'Time Lâminas do Norte',
+    subtitle: 'Gelo e Trovão',
+    accent: '#38bdf8',
+    stageId: 'temple',
+    members: ['kenji', 'sora', 'raiden'],
+  },
+  {
+    id: 'imperio_sombrio',
+    name: 'Time Império Sombrio',
+    subtitle: 'Senhores do Abismo',
+    accent: '#c026d3',
+    stageId: 'temple',
+    members: ['valen', 'noctis', 'lilith'],
+  },
+  {
+    id: 'forca_tatica',
+    name: 'Time Força Tática',
+    subtitle: 'Esquadrão de Aço',
+    accent: '#22c55e',
+    stageId: 'harbor',
+    members: ['titan', 'nova', 'blaze'],
+  },
+  {
+    id: 'ordem_caos',
+    name: 'Time Ordem do Caos',
+    subtitle: 'Destino e Natureza',
+    accent: '#e11d48',
+    stageId: 'harbor',
+    members: ['jester', 'oracle', 'gaia'],
+  },
+  {
+    id: 'lendas_douradas',
+    name: 'Time Lendas Douradas',
+    subtitle: 'Soberanos da Coroa',
+    accent: '#facc15',
+    stageId: 'colosseum',
+    members: ['leon', 'akira', 'kronos'],
+  },
+];

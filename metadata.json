@@ -1,0 +1,6 @@
+{
+  "name": "The Crown of Fighters",
+  "description": "Jogo de luta 2D arcade 3v3 inspirado nos clássicos dos anos 90, com 12 lutadores em 4 times, combos, esquivas, Modo MAX, Desperation Moves e cenários ilustrados.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
