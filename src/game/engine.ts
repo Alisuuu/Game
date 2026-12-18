@@ -8,6 +8,7 @@ import { initSpriteAtlas } from './spriteAtlas';
 import { WebGLFightRenderer } from './webglRenderer';
 import {
   ActiveProjectile,
+  BossTier,
   ControlScheme,
   Difficulty,
   DummyMode,
@@ -40,6 +41,9 @@ export interface EngineConfig {
   p1Team: FighterId[];
   p2Team: FighterId[];
   arcadeStageIndex: number;
+  arcadeTotalStages?: number;
+  bossTier?: BossTier;
+  introLabel?: string;
   onHudUpdate: (hud: HudSnapshot) => void;
   onMatchEnd: (result: MatchResult) => void;
 }
@@ -146,9 +150,27 @@ export class FightingGameEngine {
 
     this.loadStageImage();
     this.initWeather();
-    this.setBanner('ROUND 1', this.stage.name, '#fbbf24');
+    const bossBanner =
+      this.config.bossTier === 'FINAL_BOSS'
+        ? '★ CHEFE FINAL ★'
+        : this.config.bossTier === 'SUB_BOSS'
+          ? 'SUB-CHEFE'
+          : 'ROUND 1';
+    const bossSub =
+      this.config.bossTier === 'FINAL_BOSS'
+        ? `${FIGHTER_MAP[this.p2Team[0]].name} · Soberano da Coroa`
+        : this.config.bossTier === 'SUB_BOSS'
+          ? `${FIGHTER_MAP[this.p2Team[0]].name} · Guardião do Trono`
+          : this.config.introLabel ?? this.stage.name;
+    const bossCol =
+      this.config.bossTier === 'FINAL_BOSS'
+        ? '#fde047'
+        : this.config.bossTier === 'SUB_BOSS'
+          ? '#e879f9'
+          : '#fbbf24';
+    this.setBanner(bossBanner, bossSub, bossCol);
     this.phase = 'INTRO';
-    this.phaseTimer = 105;
+    this.phaseTimer = this.config.bossTier ? 128 : 105;
   }
 
   private loadStageImage() {
@@ -199,8 +221,28 @@ export class FightingGameEngine {
     const team = playerIndex === 0 ? this.p1Team : this.p2Team;
     const slot = playerIndex === 0 ? this.p1Slot : this.p2Slot;
     const isLast = team.length === 3 && slot === 2;
-    const maxPower = team.length === 3 ? (slot === 0 ? 300 : slot === 1 ? 400 : 500) : 300;
-    const hp = hpOverride !== undefined ? Math.min(def.maxHp, hpOverride) : def.maxHp;
+    const bossTier = playerIndex === 1 ? this.config.bossTier : undefined;
+    const hpMult = bossTier === 'FINAL_BOSS' ? 1.85 : bossTier === 'SUB_BOSS' ? 1.45 : 1;
+    const scaledMaxHp = Math.round(def.maxHp * hpMult);
+    const maxPower =
+      bossTier === 'FINAL_BOSS'
+        ? 500
+        : bossTier === 'SUB_BOSS'
+          ? 400
+          : team.length === 3
+            ? slot === 0
+              ? 300
+              : slot === 1
+                ? 400
+                : 500
+            : 300;
+    const startPower =
+      bossTier === 'FINAL_BOSS'
+        ? Math.max(carryPower, 150)
+        : bossTier === 'SUB_BOSS'
+          ? Math.max(carryPower, 100)
+          : carryPower;
+    const hp = hpOverride !== undefined ? Math.min(scaledMaxHp, hpOverride) : scaledMaxHp;
 
     const ribbon = Array.from({ length: 6 }, (_, i) => ({ x: x - facing * i * 10, y: this.stage.floorY - 165 }));
 
@@ -214,10 +256,10 @@ export class FightingGameEngine {
       facing,
       hp,
       displayHp: hp,
-      maxHp: def.maxHp,
-      guard: 100,
-      maxGuard: 100,
-      power: this.config.mode === 'TRAINING' ? maxPower : Math.min(maxPower, carryPower),
+      maxHp: scaledMaxHp,
+      guard: bossTier === 'FINAL_BOSS' ? 140 : bossTier === 'SUB_BOSS' ? 120 : 100,
+      maxGuard: bossTier === 'FINAL_BOSS' ? 140 : bossTier === 'SUB_BOSS' ? 120 : 100,
+      power: this.config.mode === 'TRAINING' ? maxPower : Math.min(maxPower, startPower),
       maxPower,
       maxModeTimer: 0,
       maxModeDuration: 420, // 7 seconds at 60fps
@@ -240,6 +282,7 @@ export class FightingGameEngine {
       comboCount: 0,
       comboTimer: 0,
       comboDamage: 0,
+      bossTier,
       maxComboReached: 0,
       superCount: 0,
       totalDamageDealt: 0,
@@ -648,7 +691,12 @@ export class FightingGameEngine {
       supersUsed: this.supersUsedP1,
       stageId: this.stage.id,
       arcadeStageIndex: this.config.arcadeStageIndex,
-      arcadeComplete: this.config.mode === 'ARCADE' && winner === 0 && this.config.arcadeStageIndex >= 3,
+      arcadeTotalStages: this.config.arcadeTotalStages,
+      bossTier: this.config.bossTier,
+      arcadeComplete:
+        this.config.mode === 'ARCADE' &&
+        winner === 0 &&
+        this.config.arcadeStageIndex >= (this.config.arcadeTotalStages ?? 6) - 1,
       timeRemaining: this.roundTimer,
     };
 
@@ -679,7 +727,15 @@ export class FightingGameEngine {
       p2Frame = this.p2Buffer.update(dummyRaw, p2.facing, this.frame);
     } else {
       const hasProj = this.projectiles.some((pr) => pr.ownerIndex === 0);
-      const aiRaw = this.ai.compute(p2, p1, hasProj, this.config.difficulty);
+      const aiDiff: Difficulty =
+        this.config.bossTier === 'FINAL_BOSS'
+          ? 'CHEFE'
+          : this.config.bossTier === 'SUB_BOSS'
+            ? this.config.difficulty === 'CHEFE'
+              ? 'CHEFE'
+              : 'DIFICIL'
+            : this.config.difficulty;
+      const aiRaw = this.ai.compute(p2, p1, hasProj, aiDiff);
       aiForcedMove = this.ai.pendingForcedMove;
       p2Frame = this.p2Buffer.update(aiRaw, p2.facing, this.frame);
     }
@@ -1687,10 +1743,11 @@ export class FightingGameEngine {
     // Counter hit detection
     const isCounter = def.state === 'ATTACK' && !isGrab && def.currentMove && def.stateFrame < def.currentMove.startup + def.currentMove.active;
     const maxBonus = att.maxModeTimer > 0 ? 1.15 : 1.0;
+    const bossBonus = att.bossTier === 'FINAL_BOSS' ? 1.18 : att.bossTier === 'SUB_BOSS' ? 1.1 : 1.0;
     const counterBonus = isCounter ? 1.2 : 1.0;
     const scaling = Math.max(0.35, 1 - att.comboCount * 0.08);
     const safeDefense = def.def.defenseMult > 0 && Number.isFinite(def.def.defenseMult) ? def.def.defenseMult : 1;
-    const rawDmg = (m.damage * maxBonus * counterBonus * scaling) / safeDefense;
+    const rawDmg = (m.damage * maxBonus * bossBonus * counterBonus * scaling) / safeDefense;
     const dmg = Number.isFinite(rawDmg) ? Math.max(10, Math.round(rawDmg)) : 20;
 
     def.hp = Number.isFinite(def.hp) ? Math.max(0, def.hp - dmg) : 0;
@@ -1719,11 +1776,13 @@ export class FightingGameEngine {
       if (att.comboCount > this.maxComboGlobal) this.maxComboGlobal = att.comboCount;
     }
 
-    // Meter gains
+    // Meter gains (boosted for Sub-Boss & Final Boss!)
+    const attMeterMult = att.bossTier === 'FINAL_BOSS' ? 1.55 : att.bossTier === 'SUB_BOSS' ? 1.35 : 1.0;
+    const defMeterMult = def.bossTier === 'FINAL_BOSS' ? 1.45 : def.bossTier === 'SUB_BOSS' ? 1.25 : 1.0;
     if (m.type !== 'SUPER_DM' && m.type !== 'SUPER_SDM' && m.type !== 'SUPER_NEO') {
-      att.power = Math.min(att.maxPower, att.power + m.meterGain);
+      att.power = Math.min(att.maxPower, att.power + Math.round(m.meterGain * attMeterMult));
     }
-    def.power = Math.min(def.maxPower, def.power + Math.max(8, Math.round(dmg * 0.16)));
+    def.power = Math.min(def.maxPower, def.power + Math.round(Math.max(8, Math.round(dmg * 0.16)) * defMeterMult));
 
     // Hitstop & FX
     const isNeo = m.type === 'SUPER_NEO';
@@ -2351,6 +2410,7 @@ export class FightingGameEngine {
         maxModeRatio: p2.maxModeTimer / p2.maxModeDuration,
         combo: p2.comboCount,
         comboDamage: p2.comboDamage,
+        bossTier: p2.bossTier,
         team: this.p2Team,
         activeSlot: this.p2Slot,
         defeated: [...this.p2Defeated],

@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { STAGE_MAP } from '../game/assets';
 import { arcadeAudio } from '../game/audio';
 import { FIGHTER_MAP } from '../game/roster';
-import { FighterId, StageId } from '../game/types';
+import { BossTier, FighterId, StageId } from '../game/types';
 import { PortraitCanvas } from './PortraitCanvas';
 
 interface VsScreenProps {
@@ -10,10 +10,11 @@ interface VsScreenProps {
   p2Team: FighterId[];
   stageId: StageId;
   roundLabel?: string;
+  bossTier?: BossTier;
   onDone: () => void;
 }
 
-export function VsScreen({ p1Team, p2Team, stageId, roundLabel, onDone }: VsScreenProps) {
+export function VsScreen({ p1Team, p2Team, stageId, roundLabel, bossTier, onDone }: VsScreenProps) {
   const stage = STAGE_MAP[stageId];
 
   useEffect(() => {
@@ -34,14 +35,26 @@ export function VsScreen({ p1Team, p2Team, stageId, roundLabel, onDone }: VsScre
         referrerPolicy="no-referrer"
         className="absolute inset-0 w-full h-full object-cover opacity-35 blur-[2px] scale-105"
       />
-      <div className="absolute inset-0 bg-gradient-to-r from-amber-950/75 via-black/65 to-red-950/75" />
+      <div className={`absolute inset-0 ${
+        bossTier === 'FINAL_BOSS'
+          ? 'bg-gradient-to-r from-amber-950/80 via-black/70 to-red-950/85'
+          : bossTier === 'SUB_BOSS'
+            ? 'bg-gradient-to-r from-fuchsia-950/80 via-black/70 to-purple-950/85'
+            : 'bg-gradient-to-r from-amber-950/75 via-black/65 to-red-950/75'
+      }`} />
 
       {/* Impact Flash */}
       <div className="absolute inset-0 bg-white pointer-events-none animate-vs-flash" />
 
       <div className="relative z-10 w-full max-w-6xl px-6">
         {roundLabel && (
-          <div className="text-center text-xs tracking-[0.26em] text-amber-400 font-medium mb-4">
+          <div className={`text-center tracking-[0.26em] font-semibold mb-4 ${
+            bossTier === 'FINAL_BOSS'
+              ? 'text-sm text-amber-300'
+              : bossTier === 'SUB_BOSS'
+                ? 'text-sm text-fuchsia-300'
+                : 'text-xs text-amber-400'
+          }`}>
             {roundLabel} · {stage.name}
           </div>
         )}
@@ -80,8 +93,18 @@ export function VsScreen({ p1Team, p2Team, stageId, roundLabel, onDone }: VsScre
 
           {/* P2 Team */}
           <div className="md:col-span-5 flex flex-col items-center gap-3">
-            <div className="font-arcade italic text-2xl font-bold text-red-400 tracking-wide">
-              {FIGHTER_MAP[p2Team[0]].teamName}
+            <div className={`font-arcade italic text-2xl font-bold tracking-wide ${
+              bossTier === 'FINAL_BOSS'
+                ? 'text-amber-300'
+                : bossTier === 'SUB_BOSS'
+                  ? 'text-fuchsia-300'
+                  : 'text-red-400'
+            }`}>
+              {bossTier === 'FINAL_BOSS'
+                ? '★ CHEFE FINAL ★'
+                : bossTier === 'SUB_BOSS'
+                  ? 'SUB-CHEFE · GUARDIÃO'
+                  : FIGHTER_MAP[p2Team[0]].teamName}
             </div>
             <div className="flex items-end justify-center gap-3 flex-row-reverse">
               {p2Team.map((fid, idx) => (

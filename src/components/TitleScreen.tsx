@@ -1,11 +1,14 @@
-import { Volume2, VolumeX } from 'lucide-react';
+import { Music, SkipForward, Volume2, VolumeX } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { TITLE_KEY_ART_IMAGE } from '../game/assets';
 import { arcadeAudio } from '../game/audio';
+import { MusicTrack } from '../game/soundtrack';
 import { GameMode, SaveData } from '../game/types';
 
 interface TitleScreenProps {
   save: SaveData;
   onStartMode: (mode: GameMode) => void;
+  onStartBossRush: () => void;
   onOpenMoveList: () => void;
   onToggleMute: () => void;
 }
@@ -20,10 +23,16 @@ const EMBERS = Array.from({ length: 18 }, (_, i) => ({
 export function TitleScreen({
   save,
   onStartMode,
+  onStartBossRush,
   onOpenMoveList,
   onToggleMute,
 }: TitleScreenProps) {
   const isMuted = !save.musicEnabled && !save.sfxEnabled;
+  const [currentTrack, setCurrentTrack] = useState<MusicTrack | null>(() => arcadeAudio.getCurrentTrack());
+
+  useEffect(() => {
+    return arcadeAudio.onTrackChange(setCurrentTrack);
+  }, []);
 
   return (
     <div className="relative w-full h-full overflow-hidden bg-[#0b0a0f] flex flex-col justify-between">
@@ -65,17 +74,33 @@ export function TitleScreen({
           <span>Torneios: <strong className="text-white font-mono">{save.arcadeClears}</strong></span>
         </div>
 
-        <button
-          onClick={() => {
-            arcadeAudio.unlock();
-            onToggleMute();
-          }}
-          aria-label={isMuted ? 'Ativar áudio' : 'Silenciar áudio'}
-          className="flex items-center gap-2 px-3 py-1.5 text-xs font-medium text-stone-200 bg-black/50 hover:bg-black/75 border border-white/15 transition-colors cursor-pointer whitespace-nowrap shrink-0"
-        >
-          {isMuted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
-          <span>{isMuted ? 'Som desligado' : 'Som ligado'}</span>
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => {
+              arcadeAudio.unlock();
+              arcadeAudio.nextTrack();
+            }}
+            title="Trocar faixa musical"
+            aria-label="Trocar música"
+            className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-amber-200 bg-black/50 hover:bg-black/75 border border-amber-400/25 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+          >
+            <Music className="w-3.5 h-3.5 text-amber-400" />
+            <span className="max-w-[140px] truncate">{currentTrack ? currentTrack.title : 'Coroa de Fogo'}</span>
+            <SkipForward className="w-3 h-3 opacity-80" />
+          </button>
+
+          <button
+            onClick={() => {
+              arcadeAudio.unlock();
+              onToggleMute();
+            }}
+            aria-label={isMuted ? 'Ativar áudio' : 'Silenciar áudio'}
+            className="flex items-center gap-2 px-3 py-1.5 text-xs font-medium text-stone-200 bg-black/50 hover:bg-black/75 border border-white/15 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+          >
+            {isMuted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+            <span>{isMuted ? 'Som desligado' : 'Som ligado'}</span>
+          </button>
+        </div>
       </header>
 
       {/* Hero Title Block */}
@@ -133,6 +158,16 @@ export function TitleScreen({
             className="kof-panel px-7 py-3.5 bg-stone-900/90 hover:bg-stone-800 text-white border border-white/20 font-arcade italic font-bold text-2xl tracking-wide transition-colors cursor-pointer whitespace-nowrap shrink-0"
           >
             Treino
+          </button>
+
+          <button
+            onClick={() => {
+              arcadeAudio.playVsClash();
+              onStartBossRush();
+            }}
+            className="kof-panel px-7 py-3.5 bg-gradient-to-r from-fuchsia-900 via-red-900 to-amber-700 hover:brightness-115 text-amber-200 border border-amber-400/70 font-arcade italic font-extrabold text-2xl tracking-wide shadow-[0_6px_22px_rgba(192,38,211,0.4)] transition-transform active:scale-95 cursor-pointer whitespace-nowrap shrink-0"
+          >
+            Desafio Boss
           </button>
         </div>
 

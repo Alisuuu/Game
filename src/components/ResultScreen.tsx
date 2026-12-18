@@ -6,6 +6,7 @@ import { PortraitCanvas } from './PortraitCanvas';
 
 interface ResultScreenProps {
   result: MatchResult;
+  ladderLabels?: string[];
   onNextArcade: () => void;
   onRematch: () => void;
   onChangeTeam: () => void;
@@ -14,6 +15,7 @@ interface ResultScreenProps {
 
 export function ResultScreen({
   result,
+  ladderLabels,
   onNextArcade,
   onRematch,
   onChangeTeam,
@@ -22,6 +24,7 @@ export function ResultScreen({
   const mvp = FIGHTER_MAP[result.mvpId];
   const stage = STAGE_MAP[result.stageId];
   const p1Won = result.winner === 0;
+  const totalStages = result.arcadeTotalStages ?? ladderLabels?.length ?? 6;
   const canAdvanceArcade = result.mode === 'ARCADE' && p1Won && !result.arcadeComplete;
 
   return (
@@ -97,6 +100,42 @@ export function ResultScreen({
             </div>
           </div>
 
+          {result.mode === 'ARCADE' && (
+            <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-white/10">
+              {Array.from({ length: totalStages }).map((_, idx) => {
+                const cleared = idx < result.arcadeStageIndex || (idx === result.arcadeStageIndex && p1Won);
+                const current = idx === result.arcadeStageIndex;
+                const isBoss = idx === totalStages - 1;
+                const isSub = totalStages >= 2 && idx === totalStages - 2;
+                const shortLabel = isBoss
+                  ? 'Chefe Final'
+                  : isSub
+                    ? 'Sub-Chefe'
+                    : totalStages === 6 && idx === 3
+                      ? 'Guardião'
+                      : `Fase ${idx + 1}`;
+                return (
+                  <span
+                    key={idx}
+                    className={`px-2 py-0.5 text-[10px] font-semibold border whitespace-nowrap ${
+                      cleared
+                        ? 'bg-emerald-900/60 text-emerald-200 border-emerald-400/50'
+                        : current
+                          ? 'bg-amber-500/90 text-stone-950 border-yellow-200'
+                          : isBoss
+                            ? 'bg-red-950/60 text-amber-300 border-amber-500/40'
+                            : isSub
+                              ? 'bg-fuchsia-950/60 text-fuchsia-300 border-fuchsia-500/40'
+                              : 'bg-black/50 text-stone-400 border-white/15'
+                    }`}
+                  >
+                    {shortLabel}
+                  </span>
+                );
+              })}
+            </div>
+          )}
+
           <div className="flex flex-wrap items-center gap-3 pt-2">
             {canAdvanceArcade && (
               <button
@@ -106,7 +145,11 @@ export function ResultScreen({
                 }}
                 className="kof-panel px-7 py-3 bg-gradient-to-r from-red-600 via-amber-500 to-amber-400 text-stone-950 font-arcade italic font-extrabold text-2xl tracking-wide hover:brightness-110 cursor-pointer whitespace-nowrap"
               >
-                Próximo Oponente ({result.arcadeStageIndex + 2}/4)
+                {result.arcadeStageIndex + 1 === totalStages - 1
+                  ? 'Enfrentar Chefe Final!'
+                  : totalStages >= 2 && result.arcadeStageIndex + 1 === totalStages - 2
+                    ? 'Enfrentar Sub-Chefe!'
+                    : `Próxima Fase (${result.arcadeStageIndex + 2}/${totalStages})`}
               </button>
             )}
             <button

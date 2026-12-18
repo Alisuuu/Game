@@ -5,6 +5,7 @@ export type GameMode = 'ARCADE' | 'VERSUS_3V3' | 'SINGLE_1V1' | 'TRAINING';
 export type ControlScheme = 'CLASSIC' | 'SIMPLE';
 
 export type Difficulty = 'MUITO_FACIL' | 'FACIL' | 'NORMAL' | 'DIFICIL' | 'CHEFE';
+export type BossTier = 'SUB_BOSS' | 'FINAL_BOSS';
 
 export type ElementType = 'flame' | 'lightning' | 'earth' | 'shadow' | 'crimson' | 'steel' | 'blossom' | 'ice' | 'gold' | 'wind' | 'arcane' | 'emperor';
 
@@ -327,6 +328,7 @@ export interface FighterRuntime {
   comboCount: number;
   comboTimer: number;
   comboDamage: number;
+  bossTier?: BossTier;
   maxComboReached: number;
   superCount: number;
   totalDamageDealt: number;
@@ -391,6 +393,7 @@ export interface HudSnapshot {
     maxModeRatio: number;
     combo: number;
     comboDamage: number;
+    bossTier?: BossTier;
     team: FighterId[];
     activeSlot: number;
     defeated: boolean[];
@@ -422,6 +425,8 @@ export interface MatchResult {
   stageId: StageId;
   arcadeStageIndex: number;
   arcadeComplete: boolean;
+  arcadeTotalStages?: number;
+  bossTier?: BossTier;
   timeRemaining: number;
 }
 

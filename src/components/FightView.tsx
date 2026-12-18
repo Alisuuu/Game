@@ -1,7 +1,10 @@
-import { Pause, Play, RotateCcw, BookOpen, Home, Grid, Gamepad2, Eye, EyeOff } from 'lucide-react';
+import { Pause, Play, RotateCcw, BookOpen, Home, Grid, Gamepad2, Eye, EyeOff, Music, SkipBack, SkipForward } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { arcadeAudio } from '../game/audio';
 import { FightingGameEngine } from '../game/engine';
+import { MUSIC_TRACKS, MusicTrack, MusicTrackId } from '../game/soundtrack';
 import {
+  BossTier,
   ControlScheme,
   Difficulty,
   DummyMode,
@@ -22,6 +25,9 @@ interface FightViewProps {
   p1Team: FighterId[];
   p2Team: FighterId[];
   arcadeStageIndex: number;
+  arcadeTotalStages?: number;
+  bossTier?: BossTier;
+  introLabel?: string;
   scanlines: boolean;
   onToggleScanlines: () => void;
   onToggleControlScheme: () => void;
@@ -39,6 +45,9 @@ export function FightView({
   p1Team,
   p2Team,
   arcadeStageIndex,
+  arcadeTotalStages,
+  bossTier,
+  introLabel,
   scanlines,
   onToggleScanlines,
   onToggleControlScheme,
@@ -67,6 +76,25 @@ export function FightView({
       return false;
     }
   });
+  const [currentTrack, setCurrentTrack] = useState<MusicTrack | null>(() => arcadeAudio.getCurrentTrack());
+  const [preferredTrack, setPreferredTrack] = useState<MusicTrackId | 'auto'>(() =>
+    arcadeAudio.getPreferredBattleTrack(),
+  );
+
+  useEffect(() => {
+    return arcadeAudio.onTrackChange(setCurrentTrack);
+  }, []);
+
+  const selectTrack = useCallback((choice: MusicTrackId | 'auto') => {
+    arcadeAudio.unlock();
+    arcadeAudio.setPreferredBattleTrack(choice);
+    setPreferredTrack(choice);
+    try {
+      window.localStorage.setItem('crown_of_fighters_track_v1', choice);
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
 
   const toggleAnalog = useCallback(() => {
     setShowAnalog((prev) => {
@@ -110,6 +138,9 @@ export function FightView({
       p1Team,
       p2Team,
       arcadeStageIndex,
+      arcadeTotalStages,
+      bossTier,
+      introLabel,
       onHudUpdate: (snap) => setHud(snap),
       onMatchEnd,
     });
@@ -129,7 +160,7 @@ export function FightView({
       engineRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode, stageId, difficulty, arcadeStageIndex, p1Team.join(','), p2Team.join(',')]);
+  }, [mode, stageId, difficulty, arcadeStageIndex, bossTier, p1Team.join(','), p2Team.join(',')]);
 
   useEffect(() => {
     engineRef.current?.setControlScheme(controlScheme);
@@ -289,9 +320,26 @@ export function FightView({
               </div>
               <div className="flex-1 min-w-0">
                 <div className="flex items-baseline justify-between gap-2 mb-0.5 flex-row-reverse">
-                  <span className="font-arcade italic text-xl md:text-3xl font-extrabold tracking-wide text-red-200 drop-shadow-[0_2px_4px_rgba(0,0,0,0.95)] leading-none truncate">
-                    {hud.p2.name.toUpperCase()}
-                  </span>
+                  <div className="flex items-center gap-1.5 min-w-0 flex-row-reverse">
+                    <span className={`font-arcade italic text-xl md:text-3xl font-extrabold tracking-wide drop-shadow-[0_2px_4px_rgba(0,0,0,0.95)] leading-none truncate ${
+                      hud.p2.bossTier === 'FINAL_BOSS'
+                        ? 'text-amber-300'
+                        : hud.p2.bossTier === 'SUB_BOSS'
+                          ? 'text-fuchsia-300'
+                          : 'text-red-200'
+                    }`}>
+                      {hud.p2.name.toUpperCase()}
+                    </span>
+                    {hud.p2.bossTier && (
+                      <span className={`px-1.5 py-0.5 text-[9px] font-bold tracking-wider uppercase shrink-0 border ${
+                        hud.p2.bossTier === 'FINAL_BOSS'
+                          ? 'bg-amber-500/90 text-stone-950 border-yellow-200'
+                          : 'bg-fuchsia-600/90 text-white border-fuchsia-300'
+                      }`}>
+                        {hud.p2.bossTier === 'FINAL_BOSS' ? 'CHEFE FINAL' : 'SUB-CHEFE'}
+                      </span>
+                    )}
+                  </div>
                   <span className="font-mono text-[11px] text-red-300 tabular-nums drop-shadow">
                     {Math.round(hud.p2.hp)}/{hud.p2.maxHp}
                   </span>
@@ -571,7 +619,7 @@ export function FightView({
       {/* Pause Modal */}
       {hud?.paused && (
         <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4">
-          <div className="w-full max-w-sm bg-[#121018] border border-amber-500/50 p-6 space-y-4 kof-cut shadow-2xl">
+          <div className="w-full max-w-sm max-h-[90vh] overflow-y-auto bg-[#121018] border border-amber-500/50 p-5 space-y-3.5 kof-cut shadow-2xl">
             <h2 className="font-arcade italic text-4xl font-extrabold text-amber-400 text-center">
               Pausa
             </h2>
@@ -623,6 +671,61 @@ export function FightView({
               >
                 Efeito CRT: {scanlines ? 'Ligado' : 'Desligado'}
               </button>
+              <div className="bg-black/50 border border-amber-500/25 p-2.5 space-y-2">
+                <div className="flex items-center justify-between gap-2 text-xs text-amber-300">
+                  <span className="flex items-center gap-1.5 font-medium truncate">
+                    <Music className="w-3.5 h-3.5 shrink-0" />
+                    <span className="truncate">{currentTrack ? currentTrack.title : 'Trilha Sonora'}</span>
+                  </span>
+                  <div className="flex items-center gap-1 shrink-0">
+                    <button
+                      onClick={() => {
+                        arcadeAudio.unlock();
+                        const t = arcadeAudio.prevTrack();
+                        setPreferredTrack(t.id);
+                        try {
+                          window.localStorage.setItem('crown_of_fighters_track_v1', t.id);
+                        } catch {
+                          // ignore
+                        }
+                      }}
+                      aria-label="Música anterior"
+                      className="p-1 bg-white/10 hover:bg-white/20 text-white cursor-pointer"
+                    >
+                      <SkipBack className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      onClick={() => {
+                        arcadeAudio.unlock();
+                        const t = arcadeAudio.nextTrack();
+                        setPreferredTrack(t.id);
+                        try {
+                          window.localStorage.setItem('crown_of_fighters_track_v1', t.id);
+                        } catch {
+                          // ignore
+                        }
+                      }}
+                      aria-label="Próxima música"
+                      className="p-1 bg-white/10 hover:bg-white/20 text-white cursor-pointer"
+                    >
+                      <SkipForward className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+                <select
+                  aria-label="Selecionar faixa musical"
+                  value={preferredTrack}
+                  onChange={(e) => selectTrack(e.target.value as MusicTrackId | 'auto')}
+                  className="w-full bg-stone-950 border border-white/15 px-2 py-1.5 text-xs text-stone-100 cursor-pointer"
+                >
+                  <option value="auto">Automática (por Arena)</option>
+                  {MUSIC_TRACKS.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.title} — {t.subtitle}
+                    </option>
+                  ))}
+                </select>
+              </div>
               <button
                 onClick={() => engineRef.current?.restartMatch()}
                 className="flex items-center justify-center gap-2 py-2 px-4 bg-white/5 hover:bg-white/15 text-stone-200 text-sm cursor-pointer"

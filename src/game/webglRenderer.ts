@@ -1,4 +1,5 @@
 import { FIGHTER_SPRITE_SPECS, getFighterNamedPose, PoseName } from './spriteAtlas';
+import { drawLivingStageBack, drawLivingStageFront } from './stageLife';
 import { ActiveProjectile, FighterRuntime, Particle, StageDefinition } from './types';
 
 const LOGICAL_W = 1280;
@@ -695,6 +696,21 @@ export class WebGLFightRenderer {
       [0, 0, 0, 0.58],
     );
 
+    // Permanent intimidating Boss aura for Sub-Boss (OMEGA) & Final Boss (KRONOS)
+    if (f.bossTier) {
+      const isFinal = f.bossTier === 'FINAL_BOSS';
+      const bp = 0.88 + 0.16 * Math.sin(time * (isFinal ? 0.28 : 0.21));
+      const bRad = (isFinal ? 132 : 112) * bp;
+      const cMain: [number, number, number, number] = isFinal
+        ? [1.0, 0.72, 0.12, 0.56]
+        : [0.82, 0.22, 0.96, 0.50];
+      const cEdge: [number, number, number, number] = isFinal
+        ? [1.0, 0.22, 0.18, 0.82]
+        : [1.0, 0.28, 0.52, 0.76];
+      this.drawShape(camMat, makeTransform(drawX, floorY + 2, bRad * 2.1, bRad * 0.58, 0, -bRad * 1.05, -bRad * 0.29), 7, cMain, cEdge, true);
+      this.drawShape(camMat, makeTransform(drawX - bRad * 0.78, drawY - 220 * bp, bRad * 1.56, 235 * bp), 9, cMain, cEdge, true);
+    }
+
     // MAX Mode: FULL-SPECTRUM GOLDEN AURA, TWIN FLOOR MANDALAS, 4 ORBITING STARBURSTS & LIGHTNING!
     if (f.maxModeTimer > 0 || f.state === 'MAX_ACTIVATE') {
       const pulse = 1 + Math.sin(time * 0.44) * 0.2;
@@ -1025,12 +1041,22 @@ export class WebGLFightRenderer {
     const m3 = new Float32Array([1, 0, 0, 0, 1, 0, -state.camX, -LOGICAL_H * 0.72, 1]);
     const camMat = mat3Mul(mat3Mul(m1, m2), m3);
 
-    // Stage background
+    // Stage background with subtle 2.5D parallax drift (scaled wider so edges never expose blank canvas)
+    const [p1Ref, p2Ref] = state.fighters;
+    const maxCombo = Math.max(p1Ref.comboCount, p2Ref.comboCount);
+    const lowHp = Math.min(p1Ref.hp / p1Ref.maxHp, p2Ref.hp / p2Ref.maxHp) < 0.3 ? 0.35 : 0;
+    const excitement = Math.min(
+      1,
+      Math.max(0, maxCombo * 0.14 + lowHp + (state.superFlashFrames > 0 ? 0.7 : 0) + (state.isKoSlow ? 0.85 : 0)),
+    );
+    const powerGlow = Math.min(1, Math.max(p1Ref.power, p2Ref.power) / 300);
+
     this.ensureStageTexture(state.stageImg, state.stage.image);
+    const bgParallax = (state.camX - STAGE_W * 0.5) * 0.24;
     if (this.stageTex) {
-      this.drawSprite(camMat, makeTransform(0, 0, STAGE_W, LOGICAL_H), this.stageTex.tex);
+      this.drawSprite(camMat, makeTransform(-90 + bgParallax, -8, STAGE_W + 180, LOGICAL_H + 16), this.stageTex.tex);
     } else {
-      this.drawShape(camMat, makeTransform(0, 0, STAGE_W, LOGICAL_H), 0, [0.11, 0.08, 0.15, 1]);
+      this.drawShape(camMat, makeTransform(-90 + bgParallax, 0, STAGE_W + 180, LOGICAL_H), 0, [0.11, 0.08, 0.15, 1]);
     }
 
     // Stage ambient tint overlay
@@ -1038,7 +1064,7 @@ export class WebGLFightRenderer {
     if (tintMatch) {
       this.drawShape(
         camMat,
-        makeTransform(0, 0, STAGE_W, LOGICAL_H),
+        makeTransform(-90 + bgParallax, 0, STAGE_W + 180, LOGICAL_H),
         0,
         [Number(tintMatch[1]) / 255, Number(tintMatch[2]) / 255, Number(tintMatch[3]) / 255, tintMatch[4] ? Number(tintMatch[4]) : 0.1],
       );
@@ -1046,6 +1072,37 @@ export class WebGLFightRenderer {
 
     // Floor grounding shadow band
     this.drawShape(camMat, makeTransform(0, state.stage.floorY + 2, STAGE_W, 110), 0, [0, 0, 0, 0.28]);
+
+    // Living KOF-style stage environment layer (behind fighters)
+    const stageOps = {
+      draw: (
+        x: number,
+        y: number,
+        w: number,
+        h: number,
+        mode: number,
+        color: [number, number, number, number],
+        color2: [number, number, number, number] = [1, 1, 1, 1],
+        additive = false,
+        rot = 0,
+        pivotX = 0,
+        pivotY = 0,
+      ) => {
+        this.drawShape(camMat, makeTransform(x, y, w, h, rot, pivotX, pivotY), mode, color, color2, additive);
+      },
+    };
+    const stageLifeCtx = {
+      stage: state.stage,
+      stageW: STAGE_W,
+      logicalH: LOGICAL_H,
+      frame: state.frame,
+      camX: state.camX,
+      excitement,
+      powerGlow,
+      isKoSlow: state.isKoSlow,
+      superActive: state.superFlashFrames > 0,
+    };
+    drawLivingStageBack(stageOps, stageLifeCtx);
 
     // Super Flash cosmic mandala & 32 blazing speed rays!
     if (state.superFlashFrames > 0) {
@@ -1101,7 +1158,8 @@ export class WebGLFightRenderer {
       }
     }
 
-    // Stage weather (rain / petals / embers)
+    // Foreground atmospheric depth mist & stage weather (rain / petals / embers)
+    drawLivingStageFront(stageOps, stageLifeCtx);
     for (const w of state.weatherParticles) {
       const wc = hexToRgba(w.c, w.a);
       if (state.stage.weather === 'rain') {

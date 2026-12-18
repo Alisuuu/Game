@@ -1,8 +1,9 @@
-import { ArrowLeft, Shuffle } from 'lucide-react';
+import { ArrowLeft, Music, Shuffle } from 'lucide-react';
 import { useState } from 'react';
 import { SELECT_BACKDROP_IMAGE, STAGES, TEAMS } from '../game/assets';
 import { arcadeAudio } from '../game/audio';
 import { ELEMENT_LABELS, FIGHTERS, FIGHTER_MAP } from '../game/roster';
+import { MUSIC_TRACKS, MusicTrackId } from '../game/soundtrack';
 import { ControlScheme, Difficulty, FighterId, GameMode, StageId } from '../game/types';
 import { FighterPreviewCanvas } from './FighterPreviewCanvas';
 import { PortraitCanvas } from './PortraitCanvas';
@@ -41,6 +42,9 @@ export function SelectScreen({
   const [pickingSide, setPickingSide] = useState<0 | 1>(0);
   const [hoveredId, setHoveredId] = useState<FighterId>('ryuji');
   const [stageId, setStageId] = useState<StageId>('osaka');
+  const [preferredTrack, setPreferredTrack] = useState<MusicTrackId | 'auto'>(() =>
+    arcadeAudio.getPreferredBattleTrack(),
+  );
 
   const p1PreviewId = pickingSide === 0 ? hoveredId : p1Team[0];
   const p2PreviewId = pickingSide === 1 ? hoveredId : p2Team[0];
@@ -428,6 +432,33 @@ export function SelectScreen({
                 {d.label}
               </button>
             ))}
+          </div>
+
+          <div className="flex items-center gap-1.5 ml-2">
+            <Music className="w-3.5 h-3.5 text-amber-400" />
+            <select
+              aria-label="Música da luta"
+              value={preferredTrack}
+              onChange={(e) => {
+                const val = e.target.value as MusicTrackId | 'auto';
+                setPreferredTrack(val);
+                arcadeAudio.unlock();
+                arcadeAudio.setPreferredBattleTrack(val);
+                try {
+                  window.localStorage.setItem('crown_of_fighters_track_v1', val);
+                } catch {
+                  // ignore storage errors
+                }
+              }}
+              className="bg-black/75 border border-white/15 px-2 py-1 text-xs text-stone-100 cursor-pointer max-w-[195px]"
+            >
+              <option value="auto">Música: Automática</option>
+              {MUSIC_TRACKS.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.title}
+                </option>
+              ))}
+            </select>
           </div>
         </div>
 

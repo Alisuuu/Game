@@ -9,6 +9,7 @@ import { TEAMS } from './game/assets';
 import { arcadeAudio } from './game/audio';
 import { initSpriteAtlas } from './game/spriteAtlas';
 import {
+  BossTier,
   ControlScheme,
   Difficulty,
   FighterId,
@@ -18,6 +19,56 @@ import {
   SaveData,
   StageId,
 } from './game/types';
+
+interface ArcadeStep {
+  label: string;
+  members: FighterId[];
+  stageId: StageId;
+  bossTier?: BossTier;
+}
+
+function buildArcadeLadder(playerFirstFighter: FighterId): ArcadeStep[] {
+  const playerTeamIdx = TEAMS.findIndex((t) => t.members.includes(playerFirstFighter));
+  // Dedicated Gatekeeper team ("Acesso ao Boss"): Time Império Sombrio (or Ordem do Caos if player picked it)
+  const gateIdx = TEAMS.findIndex((t) => t.id === 'imperio_sombrio');
+  const altGateIdx = TEAMS.findIndex((t) => t.id === 'ordem_caos');
+  const resolvedGateIdx = playerTeamIdx === gateIdx ? altGateIdx : gateIdx;
+  const arcanoIdx = TEAMS.findIndex((t) => t.id === 'arcano');
+  const lendasIdx = TEAMS.findIndex((t) => t.id === 'lendas_douradas');
+
+  const pool = TEAMS.map((_, idx) => idx).filter(
+    (idx) => idx !== playerTeamIdx && idx !== resolvedGateIdx && idx !== arcanoIdx && idx !== lendasIdx,
+  );
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  const picks = pool.slice(0, 3);
+  const gate = TEAMS[resolvedGateIdx];
+
+  return [
+    { label: 'FASE 1 DE 6 · CLASSIFICATÓRIA', members: [...TEAMS[picks[0]].members], stageId: TEAMS[picks[0]].stageId },
+    { label: 'FASE 2 DE 6 · OITAVAS DE FINAL', members: [...TEAMS[picks[1]].members], stageId: TEAMS[picks[1]].stageId },
+    { label: 'FASE 3 DE 6 · QUARTAS DE FINAL', members: [...TEAMS[picks[2]].members], stageId: TEAMS[picks[2]].stageId },
+    {
+      label: 'FASE 4 DE 6 · GUARDIÃO DO ACESSO AO CHEFE',
+      members: [...gate.members],
+      stageId: gate.stageId,
+    },
+    {
+      label: 'FASE 5 DE 6 · SUB-CHEFE DO TRONO',
+      members: ['omega'],
+      stageId: 'temple',
+      bossTier: 'SUB_BOSS',
+    },
+    {
+      label: 'FASE 6 DE 6 · ★ CHEFE FINAL ★',
+      members: ['kronos'],
+      stageId: 'colosseum',
+      bossTier: 'FINAL_BOSS',
+    },
+  ];
+}
 
 const STORAGE_KEY = 'crown_of_fighters_save_v1';
 
@@ -52,14 +103,42 @@ export default function App() {
   const [p2Team, setP2Team] = useState<FighterId[]>(['kuro', 'viper', 'drak']);
   const [stageId, setStageId] = useState<StageId>('osaka');
   const [arcadeStageIndex, setArcadeStageIndex] = useState(0);
-  const [arcadeLadder, setArcadeLadder] = useState<number[]>([1, 4, 6, 9]);
+  const [arcadeLadder, setArcadeLadder] = useState<ArcadeStep[]>(() => buildArcadeLadder('ryuji'));
   const [lastResult, setLastResult] = useState<MatchResult | null>(null);
   const [moveListOpen, setMoveListOpen] = useState(false);
   const [moveListFighter, setMoveListFighter] = useState<FighterId>('ryuji');
 
   useEffect(() => {
     initSpriteAtlas();
+    try {
+      const savedTrack = localStorage.getItem('crown_of_fighters_track_v1');
+      if (savedTrack) {
+        arcadeAudio.setPreferredBattleTrack(savedTrack as Parameters<typeof arcadeAudio.setPreferredBattleTrack>[0]);
+      }
+    } catch {
+      // ignore storage errors
+    }
+
+    const unlockOnce = () => {
+      arcadeAudio.unlock();
+    };
+    window.addEventListener('pointerdown', unlockOnce, { once: true });
+    window.addEventListener('keydown', unlockOnce, { once: true });
+    return () => {
+      window.removeEventListener('pointerdown', unlockOnce);
+      window.removeEventListener('keydown', unlockOnce);
+    };
   }, []);
+
+  useEffect(() => {
+    if (screen === 'TITLE') {
+      arcadeAudio.startTrack('title');
+    } else if (screen === 'SELECT') {
+      arcadeAudio.startTrack('select');
+    } else if (screen === 'RESULT') {
+      arcadeAudio.startTrack('victory');
+    }
+  }, [screen]);
 
   useEffect(() => {
     arcadeAudio.setVolume(save.volume);
@@ -90,22 +169,38 @@ export default function App() {
     setScreen('SELECT');
   }, []);
 
+  const handleStartBossRush = useCallback(() => {
+    arcadeAudio.unlock();
+    const bossSteps: ArcadeStep[] = [
+      {
+        label: 'DESAFIO BOSS 1/2 · SUB-CHEFE',
+        members: ['omega'],
+        stageId: 'temple',
+        bossTier: 'SUB_BOSS',
+      },
+      {
+        label: 'DESAFIO BOSS 2/2 · ★ CHEFE FINAL ★',
+        members: ['kronos'],
+        stageId: 'colosseum',
+        bossTier: 'FINAL_BOSS',
+      },
+    ];
+    setMode('ARCADE');
+    setArcadeLadder(bossSteps);
+    setArcadeStageIndex(0);
+    setP2Team(['omega']);
+    setStageId('temple');
+    setScreen('VS');
+  }, []);
+
   const handleConfirmSelect = useCallback(
     (team1: FighterId[], team2: FighterId[], stg: StageId) => {
       setP1Team(team1);
       if (mode === 'ARCADE') {
-        const playerTeamIdx = TEAMS.findIndex((t) => t.members.includes(team1[0]));
-        const bossTeamIdx = playerTeamIdx === TEAMS.length - 1 ? 3 : TEAMS.length - 1;
-        const pool = TEAMS.map((_, idx) => idx).filter((idx) => idx !== playerTeamIdx && idx !== bossTeamIdx);
-        for (let i = pool.length - 1; i > 0; i--) {
-          const j = Math.floor(Math.random() * (i + 1));
-          [pool[i], pool[j]] = [pool[j], pool[i]];
-        }
-        const ladder = [...pool.slice(0, 3), bossTeamIdx];
-        const firstOpp = TEAMS[ladder[0]];
+        const ladder = buildArcadeLadder(team1[0]);
         setArcadeLadder(ladder);
-        setP2Team([...firstOpp.members]);
-        setStageId(firstOpp.stageId);
+        setP2Team([...ladder[0].members]);
+        setStageId(ladder[0].stageId);
         setArcadeStageIndex(0);
       } else {
         setP2Team(team2);
@@ -133,12 +228,14 @@ export default function App() {
 
   const handleNextArcade = useCallback(() => {
     const nextIdx = Math.min(arcadeLadder.length - 1, arcadeStageIndex + 1);
-    const nextOpp = TEAMS[arcadeLadder[nextIdx]] ?? TEAMS[TEAMS.length - 1];
+    const nextStep = arcadeLadder[nextIdx] ?? arcadeLadder[arcadeLadder.length - 1];
     setArcadeStageIndex(nextIdx);
-    setP2Team([...nextOpp.members]);
-    setStageId(nextOpp.stageId);
+    setP2Team([...nextStep.members]);
+    setStageId(nextStep.stageId);
     setScreen('VS');
   }, [arcadeStageIndex, arcadeLadder]);
+
+  const activeStep = mode === 'ARCADE' ? arcadeLadder[arcadeStageIndex] : undefined;
 
   return (
     <div className="w-screen h-screen bg-[#0b0a0f] overflow-hidden relative">
@@ -146,6 +243,7 @@ export default function App() {
         <TitleScreen
           save={save}
           onStartMode={handleStartMode}
+          onStartBossRush={handleStartBossRush}
           onOpenMoveList={() => {
             setMoveListFighter('ryuji');
             setMoveListOpen(true);
@@ -171,11 +269,10 @@ export default function App() {
           p1Team={p1Team}
           p2Team={p2Team}
           stageId={stageId}
+          bossTier={activeStep?.bossTier}
           roundLabel={
             mode === 'ARCADE'
-              ? arcadeStageIndex === 3
-                ? 'GRANDE FINAL DO TORNEIO'
-                : `FASE ${arcadeStageIndex + 1} DE 4`
+              ? activeStep?.label ?? `FASE ${arcadeStageIndex + 1} DE ${arcadeLadder.length}`
               : mode === 'TRAINING'
               ? 'SESSÃO DE TREINO'
               : 'BATALHA DECISIVA'
@@ -193,6 +290,9 @@ export default function App() {
           p1Team={p1Team}
           p2Team={p2Team}
           arcadeStageIndex={arcadeStageIndex}
+          arcadeTotalStages={arcadeLadder.length}
+          bossTier={activeStep?.bossTier}
+          introLabel={activeStep?.label}
           scanlines={save.scanlines}
           onToggleScanlines={() => updateSave({ scanlines: !save.scanlines })}
           onToggleControlScheme={() =>
@@ -206,7 +306,6 @@ export default function App() {
           }}
           onExitToSelect={() => setScreen('SELECT')}
           onExitToTitle={() => {
-            arcadeAudio.stopMusic();
             setScreen('TITLE');
           }}
           onMatchEnd={handleMatchEnd}
@@ -216,11 +315,11 @@ export default function App() {
       {screen === 'RESULT' && lastResult && (
         <ResultScreen
           result={lastResult}
+          ladderLabels={mode === 'ARCADE' ? arcadeLadder.map((s) => s.label) : undefined}
           onNextArcade={handleNextArcade}
           onRematch={() => setScreen('VS')}
           onChangeTeam={() => setScreen('SELECT')}
           onTitle={() => {
-            arcadeAudio.stopMusic();
             setScreen('TITLE');
           }}
         />
